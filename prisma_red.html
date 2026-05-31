@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRISMA — Игровой клиент</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root {
+  --bg:      #080608;
+  --bg2:     #0f0a0b;
+  --bg3:     #160d0e;
+  --bg4:     #1e1112;
+  --red:     #c0152a;
+  --red2:    #e01830;
+  --red3:    #ff2040;
+  --red4:    #ff5060;
+  --crimson: #8b0000;
+  --ember:   #ff6030;
+  --dim:     rgba(192,21,42,0.12);
+  --border:  rgba(192,21,42,0.28);
+  --border2: rgba(192,21,42,0.5);
+  --text:    #f0e6e6;
+  --text2:   #b89090;
+  --text3:   #6b4848;
+  --success: #22c55e;
+  --warn:    #f59e0b;
+  --r: 8px;
+  --fh: 'Bebas Neue', sans-serif;
+  --fb: 'Barlow Condensed', sans-serif;
+  --fm: 'Share Tech Mono', monospace;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--fb);
+  font-size: 17px;
+  min-height: 100vh;
+  overflow-x: hidden;
+  cursor: default;
+}
+
+/* ── NOISE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity: .5;
+}
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--red); border-radius: 2px; }
+
+/* ── NAV ── */
+nav {
+  position: fixed; top: 0; width: 100%; z-index: 1000;
+  background: rgba(8,6,8,0.96);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 2.5rem; height: 60px;
+}
+nav::after {
+  content: '';
+  position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--red2), transparent);
+}
+.logo {
+  font-family: var(--fh);
+  font-size: 1.8rem; letter-spacing: 6px; color: #fff; cursor: pointer;
+  text-shadow: 0 0 30px rgba(192,21,42,0.6);
+  position: relative;
+}
+.logo::before {
+  content: 'PRISMA';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, #fff 40%, var(--red3));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.logo-ver {
+  font-family: var(--fm);
+  font-size: .45rem; background: var(--red);
+  color: #fff; padding: 2px 6px; border-radius: 3px;
+  margin-left: 8px; vertical-align: middle; letter-spacing: 1px;
+  -webkit-text-fill-color: #fff;
+}
+.nav-links { display: flex; align-items: center; gap: 1.5rem; }
+.nav-links a {
+  color: var(--text2); text-decoration: none; font-size: 1rem;
+  font-weight: 600; letter-spacing: 2px; transition: color .2s; cursor: pointer;
+  text-transform: uppercase;
+}
+.nav-links a:hover { color: var(--red3); }
+.nav-btn {
+  background: var(--red); color: #fff !important;
+  padding: 8px 20px; border-radius: var(--r);
+  font-weight: 700; letter-spacing: 2px; font-size: .9rem;
+  transition: all .2s !important; text-transform: uppercase;
+  box-shadow: 0 0 20px rgba(192,21,42,0.3);
+  border: 1px solid var(--red2) !important;
+}
+.nav-btn:hover { background: var(--red2) !important; box-shadow: 0 0 30px rgba(224,24,48,0.5) !important; }
+
+/* NAV CHIP */
+.nav-chip {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 30px; padding: 4px 14px 4px 6px; cursor: pointer;
+  transition: border-color .2s;
+}
+.nav-chip:hover { border-color: var(--red2); }
+.nav-avatar {
+  width: 28px; height: 28px; background: var(--red);
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-family: var(--fh); font-size: .9rem; letter-spacing: 1px; color: #fff;
+  box-shadow: 0 0 12px rgba(192,21,42,0.5);
+}
+.nav-info { display: flex; flex-direction: column; line-height: 1.2; }
+.nav-login { font-size: .85rem; font-weight: 700; color: #fff; letter-spacing: 1px; }
+.nav-role { font-size: .6rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
+.rc-user { color: var(--text2); }
+.rc-media { color: #22c55e; }
+.rc-admin { color: var(--warn); }
+.rc-owner { color: var(--red3); }
+
+/* ── PAGES ── */
+.page { display: none; padding-top: 60px; min-height: 100vh; position: relative; z-index: 1; }
+.page.active { display: block; }
+
+/* ── HERO ── */
+.hero {
+  min-height: calc(100vh - 60px);
+  display: flex; align-items: center;
+  position: relative; overflow: hidden;
+}
+/* diagonal red light */
+.hero::before {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 55% 70% at 70% 50%, rgba(192,21,42,.22) 0%, transparent 65%),
+    radial-gradient(ellipse 30% 40% at 80% 20%, rgba(255,32,64,.1) 0%, transparent 60%);
+}
+/* scan lines */
+.hero::after {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg, transparent, transparent 2px,
+    rgba(0,0,0,.08) 2px, rgba(0,0,0,.08) 4px
+  );
+}
+.hero-grid {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(192,21,42,.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(192,21,42,.06) 1px, transparent 1px);
+  background-size: 50px 50px;
+  mask-image: radial-gradient(ellipse 80% 80% at 60% 50%, black 0%, transparent 70%);
+}
+.hero-content { position: relative; z-index: 2; padding: 0 4.5rem; max-width: 720px; }
+
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: 10px;
+  margin-bottom: 1.5rem;
+}
+.hero-eyebrow-line { width: 40px; height: 1px; background: var(--red2); }
+.hero-eyebrow-text {
+  font-family: var(--fm); font-size: .72rem; color: var(--red3);
+  letter-spacing: 4px; text-transform: uppercase;
+}
+
+.hero h1 {
+  font-family: var(--fh);
+  font-size: 6.5rem; line-height: .92;
+  color: #fff; margin-bottom: 1.5rem;
+  text-transform: uppercase;
+}
+.hero h1 .stroke {
+  -webkit-text-stroke: 2px var(--red2);
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+.hero h1 .glow {
+  color: var(--red3);
+  text-shadow: 0 0 60px rgba(255,32,64,.5), 0 0 120px rgba(255,32,64,.2);
+}
+
+.hero p {
+  font-size: 1.2rem; color: var(--text2); line-height: 1.65;
+  margin-bottom: 2.5rem; max-width: 500px; font-weight: 400;
+}
+
+.hero-btns { display: flex; gap: 1rem; }
+.btn-primary {
+  background: var(--red); color: #fff; border: none;
+  padding: 14px 36px; border-radius: var(--r);
+  font-family: var(--fb); font-size: 1.05rem; font-weight: 700;
+  cursor: pointer; letter-spacing: 3px; text-transform: uppercase;
+  transition: all .25s;
+  box-shadow: 0 0 30px rgba(192,21,42,.4), inset 0 1px 0 rgba(255,255,255,.1);
+  position: relative; overflow: hidden;
+}
+.btn-primary::before {
+  content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.12), transparent);
+  transition: left .4s;
+}
+.btn-primary:hover { background: var(--red2); box-shadow: 0 0 50px rgba(224,24,48,.6); transform: translateY(-2px); }
+.btn-primary:hover::before { left: 100%; }
+.btn-outline {
+  background: transparent; color: var(--text);
+  border: 1px solid var(--border2);
+  padding: 14px 36px; border-radius: var(--r);
+  font-family: var(--fb); font-size: 1.05rem; font-weight: 700;
+  cursor: pointer; letter-spacing: 3px; text-transform: uppercase;
+  transition: all .25s;
+}
+.btn-outline:hover { border-color: var(--red2); color: var(--red3); }
+
+/* floating feature tags */
+.hero-tags {
+  position: absolute; right: 3%; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: .85rem; z-index: 2;
+}
+.htag {
+  background: rgba(22,13,14,0.9);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--red);
+  padding: 12px 18px; display: flex; align-items: center; gap: 10px;
+  backdrop-filter: blur(10px); transition: all .25s;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+.htag:hover { border-color: var(--red2); transform: translateX(-4px); background: rgba(30,17,18,0.95); }
+.htag-icon { width: 32px; height: 32px; background: var(--dim); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+.htag-label { font-family: var(--fb); font-weight: 700; font-size: .92rem; letter-spacing: 1px; color: var(--text); }
+
+/* ── SECTION BASE ── */
+.section { padding: 6rem 4.5rem; }
+.s-label {
+  font-family: var(--fm); font-size: .68rem; letter-spacing: 5px;
+  color: var(--red3); text-transform: uppercase; margin-bottom: .75rem;
+  display: flex; align-items: center; gap: 12px;
+}
+.s-label::before { content: '//'; color: var(--red); }
+.s-title { font-family: var(--fh); font-size: 3rem; color: #fff; margin-bottom: .5rem; letter-spacing: 2px; text-transform: uppercase; }
+.s-sub { color: var(--text2); font-size: 1.05rem; margin-bottom: 3rem; line-height: 1.6; max-width: 600px; }
+
+/* ── FEATURES ── */
+.feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); }
+.feat-card {
+  background: var(--bg2); padding: 2.2rem;
+  transition: all .3s; position: relative; overflow: hidden;
+}
+.feat-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--red), transparent);
+  transform: scaleX(0); transform-origin: center; transition: transform .3s;
+}
+.feat-card:hover { background: var(--bg3); }
+.feat-card:hover::before { transform: scaleX(1); }
+.feat-card-num {
+  font-family: var(--fh); font-size: 3.5rem; color: var(--border2);
+  line-height: 1; margin-bottom: 1rem; transition: color .3s;
+}
+.feat-card:hover .feat-card-num { color: var(--red); }
+.feat-card h3 { font-family: var(--fh); font-size: 1.3rem; letter-spacing: 2px; color: #fff; margin-bottom: .65rem; text-transform: uppercase; }
+.feat-card p { color: var(--text2); font-size: .95rem; line-height: 1.6; font-weight: 400; }
+
+/* ── SHOP ── */
+.shop-wrap { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1.5rem; }
+.scard {
+  background: var(--bg3); border: 1px solid var(--border);
+  overflow: hidden; transition: all .3s; position: relative;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.scard::after {
+  content: ''; position: absolute; top: 14px; right: -1px; bottom: -1px; left: -1px;
+  border: 1px solid transparent;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  transition: border-color .3s;
+}
+.scard:hover { transform: translateY(-5px); box-shadow: 0 20px 60px rgba(192,21,42,.2); }
+.scard:hover::after { border-color: var(--red2); }
+.scard-top {
+  height: 160px; display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+}
+.scard-top::before { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.3); }
+.scard-label {
+  position: relative; z-index: 1;
+  font-family: var(--fh); font-size: 2.2rem; letter-spacing: 3px;
+  color: rgba(255,255,255,.9);
+  text-shadow: 0 0 40px currentColor;
+}
+.scard.s30 .scard-top { background: radial-gradient(ellipse at center, #3b0a10 0%, #1a050a 100%); }
+.scard.s30 .scard-label { color: var(--red3); }
+.scard.s90 .scard-top { background: radial-gradient(ellipse at center, #2d0810 0%, #120408 100%); }
+.scard.s90 .scard-label { color: #ff4060; }
+.scard.slife .scard-top { background: radial-gradient(ellipse at center, #3a0a0a 0%, #200505 100%); }
+.scard.slife .scard-label { color: var(--ember); }
+.scard.shwid .scard-top { background: radial-gradient(ellipse at center, #200d0d 0%, #120808 100%); }
+.scard.shwid .scard-label { color: var(--red4); }
+.scard-body { padding: 1.25rem 1.5rem 1.5rem; }
+.scard-title { font-family: var(--fb); font-weight: 700; font-size: 1.05rem; letter-spacing: 1px; color: #fff; margin-bottom: .5rem; }
+.scard-prices { display: flex; align-items: center; gap: 8px; margin-bottom: 1.1rem; flex-wrap: wrap; }
+.sp-new { font-family: var(--fh); font-size: 1.6rem; color: #fff; }
+.sp-old { font-size: .85rem; color: var(--text3); text-decoration: line-through; }
+.sp-badge { background: rgba(192,21,42,.2); border: 1px solid var(--border2); color: var(--red3); font-family: var(--fm); font-size: .65rem; padding: 2px 8px; letter-spacing: 1px; }
+.scard-btn {
+  width: 100%; background: var(--red); color: #fff; border: none;
+  padding: 10px; font-family: var(--fb); font-size: .95rem; font-weight: 700;
+  letter-spacing: 3px; text-transform: uppercase; cursor: pointer;
+  transition: all .25s;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.scard-btn:hover { background: var(--red2); box-shadow: 0 0 25px rgba(192,21,42,.5); }
+
+/* ── MODAL ── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(4,2,4,.85); z-index: 2000;
+  align-items: center; justify-content: center;
+  backdrop-filter: blur(12px);
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 2.5rem; width: 100%; max-width: 420px;
+  position: relative; max-height: 90vh; overflow-y: auto;
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+  box-shadow: 0 0 60px rgba(192,21,42,.15), 0 0 120px rgba(192,21,42,.05);
+}
+.modal::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--red2), transparent);
+}
+.modal h2 {
+  font-family: var(--fh); font-size: 1.5rem; color: #fff;
+  letter-spacing: 4px; margin-bottom: .4rem; text-transform: uppercase;
+}
+.modal-sub { color: var(--text2); font-size: .95rem; margin-bottom: 1.75rem; }
+.close-modal {
+  position: absolute; top: 1rem; right: 1.25rem;
+  background: none; border: none; color: var(--text2);
+  font-size: 1.4rem; cursor: pointer; line-height: 1; transition: color .2s;
+}
+.close-modal:hover { color: var(--red3); }
+.form-tabs { display: flex; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+.form-tab {
+  flex: 1; padding: 10px; text-align: center;
+  font-family: var(--fb); font-weight: 700; font-size: .9rem;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: var(--text2); cursor: pointer; transition: all .2s;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.form-tab.active { color: var(--red3); border-bottom-color: var(--red); }
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-family: var(--fm); font-size: .7rem; letter-spacing: 3px; color: var(--text2); margin-bottom: 7px; text-transform: uppercase; }
+.field input, .field select {
+  width: 100%; background: var(--bg2); border: 1px solid var(--border);
+  padding: 11px 14px; color: var(--text); font-family: var(--fb); font-size: .95rem;
+  outline: none; transition: border .2s; letter-spacing: .5px;
+}
+.field input:focus, .field select:focus { border-color: var(--red); box-shadow: 0 0 15px rgba(192,21,42,.15); }
+.field input::placeholder { color: var(--text3); }
+.field select option { background: var(--bg2); }
+.msg { padding: 10px 14px; font-size: .9rem; margin-bottom: 1rem; display: none; border-left: 3px solid; font-weight: 600; letter-spacing: .5px; }
+.msg.success { background: rgba(34,197,94,.08); border-color: #22c55e; color: #22c55e; display: block; }
+.msg.error   { background: rgba(192,21,42,.1); border-color: var(--red); color: var(--red3); display: block; }
+.msg.info    { background: rgba(245,158,11,.08); border-color: var(--warn); color: var(--warn); display: block; }
+
+/* ── PROFILE ── */
+.profile-wrap { max-width: 900px; margin: 0 auto; padding: 3rem 2.5rem; }
+.profile-title {
+  font-family: var(--fh); font-size: 2rem; letter-spacing: 5px;
+  color: #fff; margin-bottom: 2rem; text-transform: uppercase;
+  display: flex; align-items: center; gap: 14px;
+}
+.profile-title::before { content: ''; width: 4px; height: 2rem; background: var(--red); }
+.profile-rows { display: flex; flex-direction: column; gap: .5rem; margin-bottom: 2rem; }
+.prow {
+  display: flex; align-items: center;
+  background: var(--bg2); border: 1px solid var(--border); overflow: hidden;
+  transition: border-color .2s;
+}
+.prow:hover { border-color: var(--border2); }
+.plabel {
+  background: rgba(192,21,42,.12);
+  border-right: 1px solid var(--border);
+  min-width: 210px; padding: 13px 18px;
+  font-family: var(--fm); font-size: .7rem; letter-spacing: 2px;
+  color: var(--red3); text-transform: uppercase; flex-shrink: 0;
+  display: flex; align-items: center; gap: 8px;
+}
+.pval { padding: 13px 18px; flex: 1; color: var(--text); font-size: .95rem; word-break: break-all; }
+.pval.mono { font-family: var(--fm); font-size: .78rem; color: var(--text2); letter-spacing: 1px; }
+.pactions { padding: 6px 10px; display: flex; gap: .5rem; flex-shrink: 0; }
+.pab {
+  background: var(--red); border: none; color: #fff;
+  padding: 7px 15px; font-family: var(--fb); font-size: .8rem;
+  font-weight: 700; cursor: pointer; letter-spacing: 2px;
+  text-transform: uppercase; transition: all .2s;
+  clip-path: polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);
+}
+.pab:hover { background: var(--red2); box-shadow: 0 0 20px rgba(192,21,42,.4); }
+.pb-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.pab-ghost {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--text2); padding: 9px 18px;
+  font-family: var(--fb); font-size: .85rem; font-weight: 700;
+  cursor: pointer; letter-spacing: 2px; text-transform: uppercase;
+  transition: all .2s;
+}
+.pab-ghost:hover { border-color: var(--red); color: var(--red3); }
+.key-row-wrap { display: flex; gap: .6rem; align-items: center; flex: 1; padding: 6px 12px; }
+.key-row-wrap input {
+  flex: 1; background: var(--bg); border: 1px solid var(--border);
+  padding: 8px 12px; color: var(--text); font-family: var(--fm);
+  font-size: .82rem; outline: none; letter-spacing: 2px;
+}
+.key-row-wrap input:focus { border-color: var(--red); }
+.key-row-wrap input::placeholder { color: var(--text3); letter-spacing: 1px; }
+
+/* ROLE BADGES */
+.rb { display: inline-block; padding: 3px 10px; font-family: var(--fm); font-size: .65rem; letter-spacing: 2px; text-transform: uppercase; }
+.rb-user  { background: rgba(107,72,72,.2); color: var(--text2); border: 1px solid rgba(107,72,72,.4); }
+.rb-media { background: rgba(34,197,94,.1); color: #22c55e; border: 1px solid rgba(34,197,94,.3); }
+.rb-admin { background: rgba(245,158,11,.1); color: var(--warn); border: 1px solid rgba(245,158,11,.3); }
+.rb-owner { background: rgba(192,21,42,.15); color: var(--red3); border: 1px solid var(--border2); }
+
+/* ── ADMIN ── */
+.admin-wrap { padding: 2.5rem 3.5rem; }
+.admin-hdr {
+  font-family: var(--fh); font-size: 2.5rem; letter-spacing: 6px;
+  color: #fff; text-transform: uppercase; margin-bottom: .4rem;
+}
+.admin-hdr span { color: var(--red3); }
+.admin-sub { color: var(--text2); margin-bottom: 2rem; font-size: .95rem; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); margin-bottom: 2rem; }
+.scard2 {
+  background: var(--bg2); padding: 1.5rem; text-align: center;
+  position: relative; overflow: hidden;
+}
+.scard2::before {
+  content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--red), transparent);
+}
+.sv { font-family: var(--fh); font-size: 2.5rem; color: #fff; }
+.sl { font-family: var(--fm); font-size: .62rem; color: var(--text2); letter-spacing: 3px; margin-top: 4px; }
+.admin-tabs { display: flex; gap: .5rem; margin-bottom: 2rem; border-bottom: 1px solid var(--border); }
+.atab {
+  background: transparent; border: none; border-bottom: 2px solid transparent;
+  color: var(--text2); padding: 10px 22px; margin-bottom: -1px;
+  cursor: pointer; font-family: var(--fb); font-size: .95rem;
+  font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+  transition: all .2s;
+}
+.atab.active { color: var(--red3); border-bottom-color: var(--red); }
+.atab:hover:not(.active) { color: var(--text); }
+.asec { display: none; } .asec.active { display: block; }
+.acard {
+  background: var(--bg2); border: 1px solid var(--border);
+  padding: 2rem; margin-bottom: 1.5rem; position: relative;
+}
+.acard::before {
+  content: ''; position: absolute; top: 0; left: 0;
+  width: 3px; height: 100%; background: var(--red);
+}
+.acard h3 {
+  font-family: var(--fm); font-size: .72rem; letter-spacing: 4px;
+  color: var(--red3); margin-bottom: 1.5rem; text-transform: uppercase;
+}
+.kg-form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
+.kg-form .field { margin: 0; min-width: 160px; }
+.gen-key-box {
+  background: var(--bg); border: 1px dashed var(--border2);
+  padding: 16px 18px; display: none; margin-top: 1.25rem;
+  cursor: pointer; transition: all .25s;
+}
+.gen-key-box:hover { border-style: solid; border-color: var(--red); }
+.gkt { font-family: var(--fm); font-size: .95rem; color: var(--red3); letter-spacing: 3px; }
+.gkh { font-family: var(--fb); font-size: .72rem; color: var(--text3); margin-top: 5px; letter-spacing: 1px; }
+.key-list { display: flex; flex-direction: column; gap: .5rem; max-height: 420px; overflow-y: auto; }
+.kitem {
+  background: var(--bg); border: 1px solid var(--border);
+  padding: 11px 16px; display: flex; align-items: center;
+  justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  transition: border-color .2s;
+}
+.kitem:hover { border-color: var(--border2); }
+.kitem.used { opacity: .4; }
+.kcode { font-family: var(--fm); font-size: .82rem; color: var(--red3); cursor: pointer; letter-spacing: 2px; }
+.kcode:hover { color: #fff; }
+.kmeta { color: var(--text2); font-size: .82rem; }
+.ut { width: 100%; border-collapse: collapse; }
+.ut th { text-align: left; padding: 10px 14px; font-family: var(--fm); font-size: .65rem; letter-spacing: 3px; color: var(--text2); border-bottom: 1px solid var(--border); text-transform: uppercase; }
+.ut td { padding: 11px 14px; font-size: .9rem; border-bottom: 1px solid rgba(192,21,42,.08); vertical-align: middle; }
+.ut tr:hover td { background: rgba(192,21,42,.04); }
+.ab {
+  background: none; border: 1px solid; border-radius: 3px;
+  padding: 4px 10px; cursor: pointer; font-family: var(--fb);
+  font-size: .78rem; font-weight: 700; letter-spacing: 1px;
+  text-transform: uppercase; transition: all .2s;
+}
+.ab-ban { border-color: rgba(192,21,42,.4); color: var(--red3); }
+.ab-ban:hover { background: rgba(192,21,42,.12); }
+.ab-unban { border-color: rgba(34,197,94,.3); color: #22c55e; }
+.ab-unban:hover { background: rgba(34,197,94,.08); }
+.ab-role { border-color: var(--border); color: var(--text2); }
+.ab-role:hover { border-color: var(--red); color: var(--red3); }
+.empty { color: var(--text3); font-family: var(--fm); font-size: .8rem; letter-spacing: 2px; padding: 1.5rem 0; text-align: center; }
+.url-row { display: flex; gap: .75rem; }
+.url-row input {
+  flex: 1; background: var(--bg); border: 1px solid var(--border);
+  padding: 10px 14px; color: var(--text); font-family: var(--fm);
+  font-size: .82rem; letter-spacing: 1px; outline: none;
+}
+.url-row input:focus { border-color: var(--red); }
+.url-note { margin-top: .75rem; padding: 10px 14px; background: var(--bg); border-left: 2px solid var(--border); font-family: var(--fm); font-size: .72rem; color: var(--text2); letter-spacing: 1px; }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 2rem; right: 2rem;
+  background: var(--bg3); border: 1px solid var(--border);
+  border-left: 3px solid var(--red);
+  padding: 14px 20px; color: var(--text); font-size: .9rem;
+  z-index: 9999; transform: translateY(100px); opacity: 0;
+  transition: all .3s; pointer-events: none; max-width: 360px;
+  font-weight: 600; letter-spacing: .5px;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.st { border-left-color: #22c55e; color: #22c55e; }
+.toast.et { border-left-color: var(--red3); color: var(--red3); }
+
+/* FOOTER */
+footer {
+  background: var(--bg2);
+  border-top: 1px solid var(--border);
+  padding: 2.5rem 4.5rem;
+  display: flex; align-items: center;
+  justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+  position: relative; z-index: 1;
+}
+footer::before {
+  content: ''; position: absolute; top: -1px; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--red), transparent);
+}
+.f-logo { font-family: var(--fh); font-size: 1.2rem; letter-spacing: 6px; color: #fff; }
+.f-links { display: flex; gap: 2rem; }
+.f-links a { color: var(--text2); text-decoration: none; font-size: .9rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; transition: color .2s; cursor: pointer; }
+.f-links a:hover { color: var(--red3); }
+.f-copy { font-family: var(--fm); color: var(--text3); font-size: .72rem; letter-spacing: 2px; }
+
+/* ANIMATIONS */
+@keyframes flicker {
+  0%,100% { opacity: 1; } 92% { opacity: 1; } 93% { opacity: .7; } 94% { opacity: 1; } 96% { opacity: .8; } 97% { opacity: 1; }
+}
+.logo { animation: flicker 8s infinite; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo" onclick="showPage('home')">PRISMA <span class="logo-ver">v1.16.5</span></div>
+  <div class="nav-links">
+    <a onclick="showPage('home')">О нас</a>
+    <a onclick="showPage('home');later(()=>scrollTo('features'))">Возможности</a>
+    <a onclick="showPage('home');later(()=>scrollTo('shop'))">Услуги</a>
+    <a href="https://t.me/Tkmto222" target="_blank">Поддержка</a>
+    <a onclick="handleDownload()">📥 Лаунчер</a>
+    <div id="nav-user-area"><a class="nav-btn" onclick="openModal('auth-modal')">Войти</a></div>
+    <a id="nav-admin-btn" style="display:none;color:var(--red3)!important;font-weight:700;letter-spacing:2px" onclick="showPage('admin')">⚡ ADMIN</a>
+  </div>
+</nav>
+
+<!-- AUTH MODAL -->
+<div class="modal-overlay" id="auth-modal">
+  <div class="modal">
+    <button class="close-modal" onclick="closeModal('auth-modal')">✕</button>
+    <h2>ДОСТУП</h2>
+    <p class="modal-sub">Авторизация в системе PRISMA</p>
+    <div class="form-tabs">
+      <div class="form-tab active" onclick="switchTab('login')">Вход</div>
+      <div class="form-tab" onclick="switchTab('register')">Регистрация</div>
+    </div>
+    <div id="auth-msg"></div>
+    <div id="tab-login">
+      <div class="field"><label>Логин</label><input id="l-login" placeholder="ваш_логин" autocomplete="username"></div>
+      <div class="field"><label>Пароль</label><input id="l-pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"></div>
+      <button class="btn-primary" style="width:100%;margin-top:.5rem" onclick="doLogin()" id="login-btn">ВОЙТИ</button>
+    </div>
+    <div id="tab-register" style="display:none">
+      <div class="field"><label>Логин</label><input id="r-login" placeholder="латиница, цифры, _" autocomplete="username"></div>
+      <div class="field"><label>Пароль</label><input id="r-pass" type="password" placeholder="минимум 6 символов" onkeydown="if(event.key==='Enter')doRegister()"></div>
+      <button class="btn-primary" style="width:100%;margin-top:.5rem" onclick="doRegister()" id="reg-btn">СОЗДАТЬ АККАУНТ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ROLE MODAL -->
+<div class="modal-overlay" id="role-modal">
+  <div class="modal" style="max-width:360px">
+    <button class="close-modal" onclick="closeModal('role-modal')">✕</button>
+    <h2>РОЛЬ</h2>
+    <p class="modal-sub" id="role-modal-user"></p>
+    <div class="field"><label>Новая роль</label>
+      <select id="new-role-select">
+        <option value="user">USER</option>
+        <option value="media">MEDIA</option>
+        <option value="admin">ADMIN</option>
+        <option value="owner">ОСНОВАТЕЛЬ</option>
+      </select>
+    </div>
+    <button class="btn-primary" style="width:100%" onclick="confirmRoleChange()">ПРИМЕНИТЬ</button>
+  </div>
+</div>
+
+<!-- DL MODAL -->
+<div class="modal-overlay" id="dl-modal">
+  <div class="modal" style="max-width:480px">
+    <button class="close-modal" onclick="closeModal('dl-modal')">✕</button>
+    <h2>ЛАУНЧЕР</h2>
+    <p class="modal-sub">URL для скачивания лаунчера всеми пользователями</p>
+    <div class="field"><label>URL файла</label><input id="modal-launcher-url" placeholder="https://example.com/launcher.exe"></div>
+    <div style="display:flex;gap:.75rem">
+      <button class="btn-primary" style="flex:1" onclick="saveLauncherUrl()">СОХРАНИТЬ</button>
+      <button class="btn-outline" style="flex:1" onclick="closeModal('dl-modal')">ОТМЕНА</button>
+    </div>
+    <div class="url-note" style="margin-top:1rem">ТЕКУЩИЙ: <span id="modal-cur-url" style="color:var(--red3)">не задан</span></div>
+  </div>
+</div>
+
+<!-- HOME -->
+<div class="page active" id="page-home">
+  <section class="hero">
+    <div class="hero-grid"></div>
+    <div class="hero-content">
+      <div class="hero-eyebrow">
+        <div class="hero-eyebrow-line"></div>
+        <div class="hero-eyebrow-text">Prisma Client // v1.16.5</div>
+        <div class="hero-eyebrow-line"></div>
+      </div>
+      <h1>
+        <span class="glow">ПРО</span><br>
+        <span class="stroke">ФЕССИО</span><br>
+        <span>НАЛЬНО</span>
+      </h1>
+      <p>Лучший игровой клиент для полного контроля над игрой. Максимальная оптимизация, широкий функционал и абсолютная стабильность.</p>
+      <div class="hero-btns">
+        <button class="btn-primary" onclick="window.open('https://t.me/Tkmto222','_blank')">КУПИТЬ ДОСТУП</button>
+        <button class="btn-outline" onclick="scrollTo('features')">ВОЗМОЖНОСТИ</button>
+      </div>
+    </div>
+    <div class="hero-tags">
+      <div class="htag"><div class="htag-icon">⚡</div><div class="htag-label">Лучшая оптимизация</div></div>
+      <div class="htag"><div class="htag-icon">🎮</div><div class="htag-label">Полный контроль</div></div>
+      <div class="htag"><div class="htag-icon">🔥</div><div class="htag-label">Обширный функционал</div></div>
+      <div class="htag"><div class="htag-icon">🛡️</div><div class="htag-label">Максимум защиты</div></div>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="s-label">Возможности</div>
+    <div class="s-title">Всё что нужно</div>
+    <p class="s-sub">PRISMA — не просто клиент. Это боевая система, созданная для победы.</p>
+    <div class="feat-grid">
+      <div class="feat-card"><div class="feat-card-num">01</div><h3>Оптимизация</h3><p>Максимальный FPS без потери качества. Умное управление ресурсами системы в реальном времени.</p></div>
+      <div class="feat-card"><div class="feat-card-num">02</div><h3>Точность</h3><p>Передовые алгоритмы обработки ввода. Минимальная задержка между действием и реакцией игры.</p></div>
+      <div class="feat-card"><div class="feat-card-num">03</div><h3>Безопасность</h3><p>Защита аккаунта и данных. Надёжная система авторизации с привязкой устройства через HWID.</p></div>
+      <div class="feat-card"><div class="feat-card-num">04</div><h3>Функционал</h3><p>Сотни настроек и модулей. Полная кастомизация под ваш стиль игры и предпочтения.</p></div>
+      <div class="feat-card"><div class="feat-card-num">05</div><h3>Поддержка</h3><p>Быстрая помощь через Telegram 24/7. Команда опытных специалистов всегда на связи.</p></div>
+      <div class="feat-card"><div class="feat-card-num">06</div><h3>Обновления</h3><p>Регулярные апдейты и новые возможности. Клиент всегда актуален и поддерживает новые версии.</p></div>
+    </div>
+  </section>
+
+  <section class="section shop-wrap" id="shop">
+    <div class="s-label">Магазин</div>
+    <div class="s-title">Наши услуги</div>
+    <p class="s-sub">Выбери подходящий план и начни побеждать прямо сейчас</p>
+    <div class="shop-grid">
+      <div class="scard s30">
+        <div class="scard-top"><div class="scard-label">30 DAYS</div></div>
+        <div class="scard-body">
+          <div class="scard-title">Клиент на 30 дней</div>
+          <div class="scard-prices"><span class="sp-new">449 ₽</span></div>
+          <button class="scard-btn" onclick="window.open('https://t.me/Tkmto222','_blank')">ОПЛАТИТЬ</button>
+        </div>
+      </div>
+      <div class="scard s90">
+        <div class="scard-top"><div class="scard-label">90 DAYS</div></div>
+        <div class="scard-body">
+          <div class="scard-title">Клиент на 90 дней</div>
+          <div class="scard-prices"><span class="sp-new">599 ₽</span><span class="sp-old">665 ₽</span><span class="sp-badge">-10%</span></div>
+          <button class="scard-btn" onclick="window.open('https://t.me/Tkmto222','_blank')">ОПЛАТИТЬ</button>
+        </div>
+      </div>
+      <div class="scard slife">
+        <div class="scard-top"><div class="scard-label">LIFETIME</div></div>
+        <div class="scard-body">
+          <div class="scard-title">Клиент навсегда</div>
+          <div class="scard-prices"><span class="sp-new">799 ₽</span><span class="sp-old">1065 ₽</span><span class="sp-badge">-25%</span></div>
+          <button class="scard-btn" onclick="window.open('https://t.me/Tkmto222','_blank')">ОПЛАТИТЬ</button>
+        </div>
+      </div>
+      <div class="scard shwid">
+        <div class="scard-top"><div class="scard-label">HWID RESET</div></div>
+        <div class="scard-body">
+          <div class="scard-title">Сброс HWID</div>
+          <div class="scard-prices"><span class="sp-new">449 ₽</span></div>
+          <button class="scard-btn" onclick="window.open('https://t.me/Tkmto222','_blank')">ОПЛАТИТЬ</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="f-logo">PRISMA</div>
+    <div class="f-links">
+      <a href="https://t.me/Tkmto222" target="_blank">Поддержка</a>
+      <a onclick="currentUser?showPage('profile'):openModal('auth-modal')">Кабинет</a>
+    </div>
+    <div class="f-copy">© 2025 PRISMA. ALL RIGHTS RESERVED.</div>
+  </footer>
+</div>
+
+<!-- PROFILE -->
+<div class="page" id="page-profile">
+  <div class="profile-wrap">
+    <div class="profile-title">Личный кабинет</div>
+    <div class="profile-rows">
+      <div class="prow"><div class="plabel">⚙ UID</div><div class="pval mono" id="p-uid">—</div></div>
+      <div class="prow"><div class="plabel">🏷 Логин</div><div class="pval" id="p-login">—</div></div>
+      <div class="prow"><div class="plabel">🔑 Группа</div><div class="pval" id="p-role">—</div></div>
+      <div class="prow"><div class="plabel">📅 Регистрация</div><div class="pval" id="p-created">—</div></div>
+      <div class="prow"><div class="plabel">📅 Последний вход</div><div class="pval" id="p-lastlogin">—</div></div>
+      <div class="prow"><div class="plabel">🚀 Запуск лаунчера</div><div class="pval" id="p-lastlauncher">—</div></div>
+      <div class="prow"><div class="plabel">🖥 HWID</div><div class="pval mono" id="p-hwid">—</div><div class="pactions"><button class="pab" onclick="resetHwid()">Сбросить</button></div></div>
+      <div class="prow"><div class="plabel">📅 Доступ до</div><div class="pval" id="p-expiry">Не куплен</div><div class="pactions"><a href="https://t.me/Tkmto222" target="_blank"><button class="pab">Продлить</button></a></div></div>
+      <div class="prow"><div class="plabel">💬 Телеграм</div><div class="pval" id="p-tg">Не привязан</div><div class="pactions"><a href="https://t.me/Tkmto222" target="_blank"><button class="pab">Привязать</button></a></div></div>
+      <div class="prow">
+        <div class="plabel">🔐 Ключ</div>
+        <div class="key-row-wrap">
+          <input id="key-input" placeholder="PRISMA-XXXX-XXXX-XXXX-XXXX" onkeydown="if(event.key==='Enter')activateKey()">
+          <button class="pab" onclick="activateKey()">Активировать</button>
+        </div>
+      </div>
+    </div>
+    <div class="pb-row">
+      <button class="pab-ghost">🎁 Промокоды</button>
+      <button class="pab-ghost">🛒 Покупки</button>
+      <button class="pab-ghost" onclick="handleDownload()">📥 Скачать лаунчер</button>
+      <button class="pab" style="background:var(--crimson);margin-left:auto" onclick="doLogout()">↪ ВЫЙТИ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN -->
+<div class="page" id="page-admin">
+  <div class="admin-wrap">
+    <div class="admin-hdr">ADMIN <span>PANEL</span></div>
+    <div class="admin-sub">Управление платформой PRISMA — только для ОСНОВАТЕЛЯ</div>
+    <div class="stat-grid">
+      <div class="scard2"><div class="sv" id="stat-users">—</div><div class="sl">ПОЛЬЗОВАТЕЛЕЙ</div></div>
+      <div class="scard2"><div class="sv" id="stat-keys">—</div><div class="sl">КЛЮЧЕЙ</div></div>
+      <div class="scard2"><div class="sv" id="stat-keys-used">—</div><div class="sl">ИСПОЛЬЗОВАНО</div></div>
+      <div class="scard2"><div class="sv" id="stat-banned">—</div><div class="sl">ЗАБЛОКИРОВАНО</div></div>
+    </div>
+    <div class="admin-tabs">
+      <div class="atab active" onclick="switchAdminTab('keys')">// КЛЮЧИ</div>
+      <div class="atab" onclick="switchAdminTab('users')">// ПОЛЬЗОВАТЕЛИ</div>
+      <div class="atab" onclick="switchAdminTab('settings')">// НАСТРОЙКИ</div>
+    </div>
+    <div class="asec active" id="atab-keys">
+      <div class="acard">
+        <h3>// Создать новый ключ</h3>
+        <div class="kg-form">
+          <div class="field"><label>Длительность</label>
+            <select id="key-duration"><option value="30">30 дней</option><option value="90">90 дней</option><option value="forever">Навсегда</option></select>
+          </div>
+          <div class="field"><label>Роль</label>
+            <select id="key-role"><option value="user">USER</option><option value="media">MEDIA</option><option value="admin">ADMIN</option></select>
+          </div>
+          <button class="btn-primary" onclick="generateKey()">⚡ СОЗДАТЬ</button>
+        </div>
+        <div class="gen-key-box" id="gen-key-box" onclick="copyGenKey()">
+          <div class="gkt" id="gen-key-text"></div>
+          <div class="gkh">// НАЖМИ ЧТОБЫ СКОПИРОВАТЬ</div>
+        </div>
+      </div>
+      <div class="acard"><h3>// Все ключи</h3><div class="key-list" id="key-list"><div class="empty">// ЗАГРУЗКА...</div></div></div>
+    </div>
+    <div class="asec" id="atab-users">
+      <div class="acard">
+        <h3>// Все пользователи</h3>
+        <div style="overflow-x:auto">
+          <table class="ut">
+            <thead><tr><th>UID</th><th>ЛОГИН</th><th>HWID</th><th>РОЛЬ</th><th>ДАТА</th><th>ДЕЙСТВИЯ</th></tr></thead>
+            <tbody id="users-tbody"><tr><td colspan="6" class="empty">// ЗАГРУЗКА...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="asec" id="atab-settings">
+      <div class="acard">
+        <h3>// URL лаунчера</h3>
+        <p style="color:var(--text2);font-size:.9rem;margin-bottom:1.25rem">Ссылка по которой все пользователи скачивают лаунчер</p>
+        <div class="url-row"><input id="admin-launcher-url" placeholder="https://example.com/launcher.exe"><button class="btn-primary" onclick="saveLauncherUrlAdmin()">СОХРАНИТЬ</button></div>
+        <div class="url-note">ТЕКУЩИЙ: <span id="admin-cur-url" style="color:var(--red3)">не задан</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL='https://krqygeobnskfbqlypasg.supabase.co';
+const SUPABASE_KEY='sb_publishable_66gfIcbPqDBWvSMmjNGlEA_1tvfIYLA';
+const OWNER_LOGIN='TKmto464';
+const {createClient}=supabase;
+const db=createClient(SUPABASE_URL,SUPABASE_KEY);
+let currentUser=null,currentProfile=null,roleTargetId=null,lastKey='';
+const $=id=>document.getElementById(id);
+const later=(fn,ms=150)=>setTimeout(fn,ms);
+function scrollTo(id){document.getElementById(id)?.scrollIntoView({behavior:'smooth'})}
+function toast(msg,type=''){const t=$('toast');t.textContent=msg;t.className='toast show '+(type==='success'?'st':type==='error'?'et':'');clearTimeout(t._t);t._t=setTimeout(()=>t.className='toast',3500)}
+function showPage(p){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+p).classList.add('active');window.scrollTo(0,0);if(p==='admin'&&currentProfile?.role==='owner'){loadAdminStats();loadKeys();loadAdminUrl()}}
+function openModal(id){$(id).classList.add('open')}
+function closeModal(id){$(id).classList.remove('open')}
+function switchTab(t){document.querySelectorAll('.form-tab').forEach((el,i)=>el.classList.toggle('active',i===(t==='login'?0:1)));$('tab-login').style.display=t==='login'?'block':'none';$('tab-register').style.display=t==='register'?'block':'none';$('auth-msg').innerHTML=''}
+function showMsg(msg,type){const el=$('auth-msg');el.className='msg '+type;el.textContent=msg}
+function hwidFromUid(uid){const raw=uid.replace(/-/g,'').substring(0,32).toUpperCase();return raw.match(/.{8}/g).join('')}
+async function doRegister(){
+  const loginRaw=$('r-login').value.trim();const pass=$('r-pass').value;
+  if(!loginRaw)return showMsg('Введите логин','error');
+  if(pass.length<6)return showMsg('Пароль минимум 6 символов','error');
+  const login=loginRaw.replace(/[^a-zA-Z0-9_]/g,'');
+  if(!login)return showMsg('Логин: только латиница, цифры, _','error');
+  const{data:ex}=await db.from('profiles').select('id').eq('login',login).maybeSingle();
+  if(ex)return showMsg('Этот логин уже занят','error');
+  const fakeEmail=login.toLowerCase()+'.'+Math.random().toString(36).substr(2,8)+'@prisma.gg';
+  showMsg('Создаём аккаунт...','info');$('reg-btn').disabled=true;
+  const{data,error}=await db.auth.signUp({email:fakeEmail,password:pass,options:{data:{login}}});
+  $('reg-btn').disabled=false;
+  if(error)return showMsg(error.message,'error');
+  const uid=data.user.id;const hwid=hwidFromUid(uid);const role=login===OWNER_LOGIN?'owner':'user';
+  const{error:pe}=await db.from('profiles').insert({id:uid,login,email:fakeEmail,role,hwid,banned:false,created_at:new Date().toISOString()});
+  if(pe)return showMsg('Ошибка: '+pe.message,'error');
+  showMsg('✓ Аккаунт создан! Войдите.','success');$('r-login').value='';$('r-pass').value='';
+  later(()=>switchTab('login'),1500);
+}
+async function doLogin(){
+  const login=$('l-login').value.trim();const pass=$('l-pass').value;
+  if(!login||!pass)return showMsg('Заполните все поля','error');
+  showMsg('Авторизация...','info');$('login-btn').disabled=true;
+  const{data:pr}=await db.from('profiles').select('email').eq('login',login).maybeSingle();
+  if(!pr){$('login-btn').disabled=false;return showMsg('Пользователь не найден','error')}
+  const{data,error}=await db.auth.signInWithPassword({email:pr.email,password:pass});
+  $('login-btn').disabled=false;
+  if(error)return showMsg('Неверный пароль','error');
+  closeModal('auth-modal');await loadProfile(data.user);
+}
+async function doLogout(){await db.auth.signOut();currentUser=null;currentProfile=null;updateNavUser(null);showPage('home');toast('Сессия завершена')}
+async function loadProfile(user){
+  currentUser=user;
+  const{data:p}=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();
+  if(!p){toast('Профиль не найден','error');return}
+  if(p.banned){await db.auth.signOut();currentUser=null;toast('Аккаунт заблокирован','error');return}
+  const correctHwid=hwidFromUid(user.id);
+  if(p.hwid!==correctHwid&&!p.hwid_reset){await db.from('profiles').update({hwid:correctHwid}).eq('id',user.id);p.hwid=correctHwid}
+  if(p.login===OWNER_LOGIN&&p.role!=='owner'){await db.from('profiles').update({role:'owner'}).eq('id',user.id);p.role='owner'}
+  currentProfile=p;
+  await db.from('profiles').update({last_login:new Date().toISOString()}).eq('id',user.id);
+  updateNavUser(p);fillProfile(user,p);showPage('profile');
+}
+function updateNavUser(p){
+  const area=$('nav-user-area');const ab=$('nav-admin-btn');
+  if(!p){area.innerHTML='<a class="nav-btn" onclick="openModal(\'auth-modal\')">Войти</a>';ab.style.display='none';return}
+  const rc={user:'rc-user',media:'rc-media',admin:'rc-admin',owner:'rc-owner'};
+  const rn={user:'USER',media:'MEDIA',admin:'ADMIN',owner:'ОСНОВАТЕЛЬ'};
+  const init=(p.login||'?').substring(0,2).toUpperCase();
+  area.innerHTML=`<div class="nav-chip" onclick="showPage('profile')"><div class="nav-avatar">${init}</div><div class="nav-info"><span class="nav-login">${p.login}</span><span class="nav-role ${rc[p.role]||'rc-user'}">${rn[p.role]||'USER'}</span></div></div>`;
+  ab.style.display=p.role==='owner'?'inline-block':'none';
+}
+function fillProfile(user,p){
+  $('p-uid').textContent=user.id.split('-')[0].toUpperCase();
+  $('p-login').textContent=p.login||'—';
+  $('p-hwid').textContent=p.hwid||hwidFromUid(user.id);
+  $('p-tg').textContent=p.telegram||'Не привязан';
+  $('p-role').innerHTML=roleLabel(p.role);
+  $('p-created').textContent=fmtDate(p.created_at||user.created_at);
+  $('p-lastlogin').textContent=fmtDate(p.last_login);
+  $('p-lastlauncher').textContent=fmtDate(p.last_launcher);
+  $('p-expiry').textContent=p.expiry?(p.expiry==='forever'?'НАВСЕГДА ♾':fmtDate(p.expiry)):'Не куплен';
+}
+async function resetHwid(){
+  const newH=Array.from({length:4},()=>Math.random().toString(16).substr(2,8).toUpperCase()).join('');
+  await db.from('profiles').update({hwid:newH,hwid_reset:true}).eq('id',currentUser.id);
+  currentProfile.hwid=newH;$('p-hwid').textContent=newH;toast('HWID сброшен','success');
+}
+async function activateKey(){
+  const key=$('key-input').value.trim().toUpperCase();
+  if(!key)return toast('Введите ключ','error');
+  const{data:k}=await db.from('keys').select('*').eq('code',key).maybeSingle();
+  if(!k)return toast('Ключ не найден','error');
+  if(k.used)return toast('Ключ уже использован','error');
+  const expiry=k.duration==='forever'?'forever':(()=>{const d=new Date();d.setDate(d.getDate()+parseInt(k.duration));return d.toISOString()})();
+  await db.from('keys').update({used:true,used_by:currentUser.id}).eq('code',key);
+  await db.from('profiles').update({role:k.role,expiry}).eq('id',currentUser.id);
+  currentProfile.role=k.role;currentProfile.expiry=expiry;
+  $('p-role').innerHTML=roleLabel(k.role);
+  $('p-expiry').textContent=expiry==='forever'?'НАВСЕГДА ♾':fmtDate(expiry);
+  $('key-input').value='';updateNavUser(currentProfile);
+  toast('✓ Ключ активирован! Роль: '+k.role.toUpperCase(),'success');
+}
+function getLauncherUrl(){return localStorage.getItem('prisma_launcher_url')||''}
+async function handleDownload(){
+  if(currentProfile?.role==='owner'){const url=getLauncherUrl();$('modal-launcher-url').value=url;$('modal-cur-url').textContent=url||'не задан';openModal('dl-modal')}
+  else{const url=getLauncherUrl();if(!url){toast('Лаунчер недоступен. Обратись в поддержку.','error');return}window.open(url,'_blank');if(currentUser){const now=new Date().toISOString();await db.from('profiles').update({last_launcher:now}).eq('id',currentUser.id);$('p-lastlauncher').textContent=fmtDate(now)}}
+}
+async function saveLauncherUrl(){const url=$('modal-launcher-url').value.trim();if(!url)return toast('Введите URL','error');localStorage.setItem('prisma_launcher_url',url);try{await db.from('settings').upsert({key:'launcher_url',value:url},{onConflict:'key'})}catch(e){}$('modal-cur-url').textContent=url;closeModal('dl-modal');toast('URL сохранён!','success')}
+async function saveLauncherUrlAdmin(){const url=$('admin-launcher-url').value.trim();if(!url)return toast('Введите URL','error');localStorage.setItem('prisma_launcher_url',url);try{await db.from('settings').upsert({key:'launcher_url',value:url},{onConflict:'key'})}catch(e){}$('admin-cur-url').textContent=url;toast('URL сохранён!','success')}
+async function loadAdminUrl(){try{const{data}=await db.from('settings').select('value').eq('key','launcher_url').maybeSingle();const url=data?.value||getLauncherUrl()||'';if(url)localStorage.setItem('prisma_launcher_url',url);$('admin-launcher-url').value=url;$('admin-cur-url').textContent=url||'не задан'}catch(e){const url=getLauncherUrl();$('admin-launcher-url').value=url;$('admin-cur-url').textContent=url||'не задан'}}
+function switchAdminTab(tab){const tabs=['keys','users','settings'];document.querySelectorAll('.atab').forEach((el,i)=>el.classList.toggle('active',tabs[i]===tab));document.querySelectorAll('.asec').forEach(el=>el.classList.remove('active'));$('atab-'+tab).classList.add('active');if(tab==='keys')loadKeys();else if(tab==='users')loadUsers();else if(tab==='settings')loadAdminUrl()}
+async function generateKey(){
+  const duration=$('key-duration').value;const role=$('key-role').value;
+  const code='PRISMA-'+Array.from({length:4},()=>Math.random().toString(36).substr(2,4).toUpperCase()).join('-');
+  const{error}=await db.from('keys').insert({code,duration,role,used:false,created_at:new Date().toISOString()});
+  if(error)return toast('Ошибка: '+error.message,'error');
+  lastKey=code;$('gen-key-text').textContent=code;$('gen-key-box').style.display='block';
+  toast('Ключ создан!','success');loadKeys();loadAdminStats();
+}
+function copyGenKey(){if(!lastKey)return;navigator.clipboard.writeText(lastKey).then(()=>toast('Скопировано!','success'))}
+async function loadKeys(){const{data}=await db.from('keys').select('*').order('created_at',{ascending:false});const list=$('key-list');if(!data||!data.length){list.innerHTML='<div class="empty">// КЛЮЧЕЙ НЕТ</div>';return}list.innerHTML=data.map(k=>`<div class="kitem ${k.used?'used':''}"><span class="kcode" onclick="navigator.clipboard.writeText('${k.code}').then(()=>toast('Скопировано!','success'))">${k.code}</span><span class="kmeta">${durLabel(k.duration)} · ${roleLabel(k.role)}</span><span class="kmeta" style="color:${k.used?'var(--text3)':'var(--success)'}">${k.used?'✓ ИСПОЛЬЗОВАН':'● АКТИВЕН'}</span><button class="ab ab-ban" onclick="delKey('${k.id}')">УДАЛИТЬ</button></div>`).join('')}
+async function delKey(id){await db.from('keys').delete().eq('id',id);loadKeys();loadAdminStats();toast('Ключ удалён')}
+async function loadUsers(){const{data}=await db.from('profiles').select('*').order('created_at',{ascending:false});const tbody=$('users-tbody');if(!data||!data.length){tbody.innerHTML='<tr><td colspan="6" class="empty">// НЕТ ПОЛЬЗОВАТЕЛЕЙ</td></tr>';return}tbody.innerHTML=data.map(u=>`<tr><td style="font-family:var(--fm);font-size:.7rem;color:var(--text2)">${u.id.split('-')[0].toUpperCase()}</td><td style="font-weight:700;letter-spacing:1px">${u.login||'—'}</td><td style="font-family:var(--fm);font-size:.68rem;color:var(--text3)">${(u.hwid||'').substring(0,16)}…</td><td>${roleLabel(u.role)}${u.banned?' <span style="color:var(--red3);font-size:.68rem;font-family:var(--fm)">BAN</span>':''}</td><td style="color:var(--text2);font-size:.82rem">${fmtDate(u.created_at)}</td><td style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${u.banned?`<button class="ab ab-unban" onclick="toggleBan('${u.id}',false)">РАЗБАН</button>`:`<button class="ab ab-ban" onclick="toggleBan('${u.id}',true)">БАН</button>`}<button class="ab ab-role" onclick="openRoleModal('${u.id}','${u.login||u.id}','${u.role}')">РОЛЬ</button></td></tr>`).join('')}
+async function toggleBan(id,ban){await db.from('profiles').update({banned:ban}).eq('id',id);loadUsers();loadAdminStats();toast(ban?'Заблокирован':'Разблокирован',ban?'error':'success')}
+function openRoleModal(id,name,role){roleTargetId=id;$('role-modal-user').textContent=name;$('new-role-select').value=role;openModal('role-modal')}
+async function confirmRoleChange(){const r=$('new-role-select').value;await db.from('profiles').update({role:r}).eq('id',roleTargetId);closeModal('role-modal');loadUsers();toast('Роль изменена','success')}
+async function loadAdminStats(){const[a,b,c,d]=await Promise.all([db.from('profiles').select('*',{count:'exact',head:true}),db.from('keys').select('*',{count:'exact',head:true}),db.from('keys').select('*',{count:'exact',head:true}).eq('used',true),db.from('profiles').select('*',{count:'exact',head:true}).eq('banned',true)]);$('stat-users').textContent=a.count||0;$('stat-keys').textContent=b.count||0;$('stat-keys-used').textContent=c.count||0;$('stat-banned').textContent=d.count||0}
+function roleLabel(r){const m={user:'<span class="rb rb-user">USER</span>',media:'<span class="rb rb-media">MEDIA</span>',admin:'<span class="rb rb-admin">ADMIN</span>',owner:'<span class="rb rb-owner">ОСНОВАТЕЛЬ</span>'};return m[r]||m.user}
+function durLabel(d){return d==='forever'?'НАВСЕГДА':d+' ДНЕЙ'}
+function fmtDate(s){if(!s)return'—';try{return new Date(s).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch{return'—'}}
+(async()=>{try{const{data}=await db.from('settings').select('value').eq('key','launcher_url').maybeSingle();if(data?.value)localStorage.setItem('prisma_launcher_url',data.value)}catch(e){}const{data:{session}}=await db.auth.getSession();if(session?.user)await loadProfile(session.user);db.auth.onAuthStateChange((_,s)=>{if(!s){currentUser=null;currentProfile=null;updateNavUser(null)}})})();
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open')}));
+</script>
+</body>
+</html>
